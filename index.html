@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Parabeln – Parameter verändern (a, h, k) | JSXGraph</title>
+
+  <!-- JSXGraph (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jsxgraph/distrib/jsxgraph.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jsxgraph/distrib/jsxgraphcore.js"></script>
+
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 16px; line-height: 1.25; }
+    h1 { margin: 0 0 6px; }
+    .hint { color: #444; margin: 0 0 14px; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 12px; }
+    label { display: block; margin-top: 10px; font-weight: 600; }
+    input[type="range"] { width: 100%; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    #box { width: 100%; height: 480px; }
+    button { padding: 8px 10px; border-radius: 10px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+    button:hover { background: #f6f6f6; }
+    .ok { color: #0a7a2f; font-weight: 700; }
+    .bad { color: #b00020; font-weight: 700; }
+    .small { font-size: 0.95rem; color: #444; }
+    .pill { display:inline-block; padding: 2px 8px; border:1px solid #ddd; border-radius: 999px; }
+    .sp { height: 8px; }
+  </style>
+</head>
+
+<body>
+  <h1>Parabeln – Parameter verändern</h1>
+  <p class="hint">
+    Wir betrachten <span class="mono">f(x) = a(x − h)² + k</span>.
+    Verändere <b>a</b>, <b>h</b>, <b>k</b> mit den Reglern und beobachte den Graphen und den Scheitelpunkt.
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <span class="pill"><b>Funktion</b></span>
+        <span id="eq" class="mono"></span>
+      </div>
+
+      <div class="sp"></div>
+      <div class="row small">
+        <div><b>Wirkung:</b></div>
+        <div><span class="mono">a</span>: Öffnung/Streckung/Spiegelung</div>
+        <div><span class="mono">h</span>: Verschiebung links/rechts</div>
+        <div><span class="mono">k</span>: Verschiebung hoch/runter</div>
+      </div>
+
+      <label>a (Öffnung)</label>
+      <input id="a" type="range" min="-3" max="3" step="0.1" value="1" />
+      <div class="row small"><span class="mono">-3</span><span style="flex:1"></span><span class="mono">3</span></div>
+
+      <label>h (Verschiebung in x)</label>
+      <input id="h" type="range" min="-5" max="5" step="0.1" value="0" />
+      <div class="row small"><span class="mono">-5</span><span style="flex:1"></span><span class="mono">5</span></div>
+
+      <label>k (Verschiebung in y)</label>
+      <input id="k" type="range" min="-5" max="5" step="0.1" value="0" />
+      <div class="row small"><span class="mono">-5</span><span style="flex:1"></span><span class="mono">5</span></div>
+
+      <hr />
+
+      <div class="row">
+        <span class="pill"><b>Scheitelpunkt</b></span>
+        <span id="vertex" class="mono"></span>
+      </div>
+
+      <div class="sp"></div>
+
+      <div class="row">
+        <span class="pill"><b>Mini-Spiel</b></span>
+        <span class="small">„Triff den Ziel-Scheitelpunkt“</span>
+      </div>
+
+      <p class="small" style="margin-top:8px;">
+        Stelle die Parabel so ein, dass ihr Scheitelpunkt möglichst genau auf dem Zielpunkt liegt.
+      </p>
+
+      <div class="row small">
+        <div>Ziel-Scheitel: <span id="target" class="mono"></span></div>
+      </div>
+
+      <div class="row" style="margin-top:10px;">
+        <button id="newTarget">Neuer Zielpunkt</button>
+        <button id="check">Prüfen</button>
+        <button id="reset">Reset</button>
+      </div>
+
+      <div id="feedback" style="margin-top:10px;"></div>
+
+      <p class="small" style="margin-top:12px;">
+        Tipp: Für <span class="mono">f(x)=a(x-h)²+k</span> ist der Scheitelpunkt immer <span class="mono">(h|k)</span>.
+      </p>
+    </div>
+
+    <div class="card">
+      <div id="box" class="jxgbox"></div>
+      <p class="small" style="margin-top:8px;">
+        In der Grafik: Parabel, Scheitelpunkt (beweglich) und ein Zielpunkt (Spiel).
+      </p>
+    </div>
+  </div>
+
+<script>
+  // ---------- Helpers ----------
+  function fmt(x) {
+    // hübsch runden (eine Nachkommastelle)
+    const r = Math.round(x * 10) / 10;
+    return (Math.abs(r) < 1e-9) ? "0" : r.toString();
+  }
+  function randChoice(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+  // ---------- Board ----------
+  const board = JXG.JSXGraph.initBoard('box', {
+    boundingbox: [-8, 8, 8, -8],
+    axis: true,
+    showCopyright: false,
+    showNavigation: false
+  });
+
+  // UI elements
+  const aEl = document.getElementById('a');
+  const hEl = document.getElementById('h');
+  const kEl = document.getElementById('k');
+  const eqEl = document.getElementById('eq');
+  const vEl = document.getElementById('vertex');
+  const tEl = document.getElementById('target');
+  const feedback = document.getElementById('feedback');
+
+  // Parameters stored in objects for easy live update
+  const params = { a: 1, h: 0, k: 0 };
+
+  // Function f(x) = a(x-h)^2 + k
+  function f(x) {
+    return params.a * (x - params.h) * (x - params.h) + params.k;
+  }
+
+  // Plot
+  const graph = board.create('functiongraph', [f, -8, 8], {
+    strokeWidth: 3
+  });
+
+  // Vertex point (h,k)
+  const vertex = board.create('point', [
+    () => params.h,
+    () => params.k
+  ], {
+    name: 'S',
+    size: 4,
+    fixed: true
+  });
+
+  // Dashed helper lines from vertex to axes
+  const vLineX = board.create('line', [
+    () => [params.h, params.k],
+    () => [params.h, 0]
+  ], { straightFirst:false, straightLast:false, dash:2, strokeWidth:1 });
+
+  const vLineY = board.create('line', [
+    () => [params.h, params.k],
+    () => [0, params.k]
+  ], { straightFirst:false, straightLast:false, dash:2, strokeWidth:1 });
+
+  // Target point for game
+  const target = { h: 2, k: -1 };
+  const targetPoint = board.create('point', [
+    () => target.h,
+    () => target.k
+  ], {
+    name: 'Ziel',
+    size: 4,
+    fixed: true
+  });
+
+  // ---------- Update UI ----------
+  function updateText() {
+    const a = params.a, h = params.h, k = params.k;
+
+    // Equation display (simple formatting)
+    const signH = (h >= 0) ? `− ${fmt(h)}` : `+ ${fmt(-h)}`;
+    const signK = (k >= 0) ? `+ ${fmt(k)}` : `− ${fmt(-k)}`;
+
+    eqEl.textContent = `f(x) = ${fmt(a)}(x ${signH})² ${signK}`;
+    vEl.textContent = `S = (${fmt(h)} | ${fmt(k)})`;
+
+    tEl.textContent = `(${fmt(target.h)} | ${fmt(target.k)})`;
+  }
+
+  function setFromSliders() {
+    params.a = parseFloat(aEl.value);
+    // avoid too-flat near 0 (optional): allow 0 though; but make it explicit
+    params.h = parseFloat(hEl.value);
+    params.k = parseFloat(kEl.value);
+
+    updateText();
+    feedback.innerHTML = "";
+    board.update();
+  }
+
+  // ---------- Game ----------
+  function newTarget() {
+    // choose nice values so it's class-friendly
+    const H = [-4,-3,-2,-1,0,1,2,3,4];
+    const K = [-4,-3,-2,-1,0,1,2,3,4];
+    target.h = randChoice(H);
+    target.k = randChoice(K);
+    updateText();
+    board.update();
+    feedback.innerHTML = `<span class="small">Neuer Zielpunkt gesetzt.</span>`;
+  }
+
+  function checkTarget() {
+    const dh = Math.abs(params.h - target.h);
+    const dk = Math.abs(params.k - target.k);
+
+    // tolerance: within 0.1 each (because sliders step 0.1)
+    if (dh <= 0.1 && dk <= 0.1) {
+      feedback.innerHTML = `<span class="ok">Treffer!</span> Du hast den Ziel-Scheitelpunkt erreicht.`;
+    } else {
+      feedback.innerHTML =
+        `<span class="bad">Noch nicht.</span> Abstand: Δh=${fmt(dh)}, Δk=${fmt(dk)}. ` +
+        `<span class="small">Tipp: Der Scheitel ist immer (h|k).</span>`;
+    }
+  }
+
+  function resetAll() {
+    aEl.value = "1";
+    hEl.value = "0";
+    kEl.value = "0";
+    setFromSliders();
+  }
+
+  // ---------- Events ----------
+  [aEl, hEl, kEl].forEach(el => el.addEventListener('input', setFromSliders));
+  document.getElementById('newTarget').addEventListener('click', newTarget);
+  document.getElementById('check').addEventListener('click', checkTarget);
+  document.getElementById('reset').addEventListener('click', resetAll);
+
+  // Initial
+  setFromSliders();
+  updateText();
+</script>
+</body>
+</html>
